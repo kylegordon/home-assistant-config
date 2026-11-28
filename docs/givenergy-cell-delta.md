@@ -54,6 +54,29 @@ reached about 320 mV in autumn 2026. GivEnergy Ltd is in administration, so
 there's no warranty route; a second-hand pack is the fallback if it keeps
 climbing.
 
+### Charge stop snapshot
+
+`sensor.battery_soc_at_charge_stop` updates when a Predbat grid charge stops:
+battery power rises above -100 W straight after a reading below -500 W while
+Predbat is charging. Solar charging doesn't count. A charge that tapers off
+gradually, or one that ends while GivTCP or HA is down, isn't recorded.
+
+Its state is the inverter SoC at that moment. Its `packs` attribute holds each
+pack's SoC, cell delta, highest cell and that cell's voltage. The cell
+voltages update only every few minutes, so these are normally the last
+readings taken under charge. `sensor.givenergy_dz2239r348_cell_delta_at_charge_stop`
+records DZ2239R348's delta at the same moment.
+
+A stop well below 100% with a wide delta on one pack is that pack's BMS ending
+the charge: one cell has reached full first. On 2026-11-28 the charge stopped
+at 77%, and DZ2239R348's own SoC jumped from 75% to 100% about a minute later.
+If the SoC at stop keeps getting lower, or the same cell is highest each time,
+that cell is losing capacity.
+
+Both sensors keep long-term statistics, which store hourly mean, min and max.
+Use min or max to read individual stops. Past values of `packs` are kept for
+the recorder's 7 days.
+
 ## Reading the delta
 
 These are LFP cells. Between roughly 15% and 95% SoC the voltage curve is so
