@@ -57,7 +57,7 @@ climbing.
 ### Charge stop snapshot
 
 `sensor.battery_soc_at_charge_stop` updates when a Predbat grid charge stops:
-battery power rises above -100 W straight after a reading below -500 W while
+battery power rises above -300 W straight after a reading below -500 W while
 Predbat is charging. Solar charging doesn't count. A charge that tapers off
 gradually, or one that ends while GivTCP or HA is down, isn't recorded.
 

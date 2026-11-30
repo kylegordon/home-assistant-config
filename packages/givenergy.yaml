@@ -306,11 +306,13 @@ template:
   # are still the last readings taken under charge. Only Predbat grid charges
   # count, so solar charging cut off by cloud or a load doesn't. Missed: a
   # charge that tapers below 500 W before it stops, and a stop while GivTCP
-  # or HA is down (from_state is then unavailable).
+  # or HA is down (from_state is then unavailable). -300 rather than nearer 0
+  # because the first poll can land mid ramp-down: on 2026-11-29 a stop at 85%
+  # read -3491, -157, -53 W.
   - triggers:
       - trigger: numeric_state
         entity_id: sensor.givtcp_fd2308f368_battery_power
-        above: -100
+        above: -300
     conditions:
       - condition: template
         value_template: "{{ trigger.from_state.state | float(0) < -500 }}"
