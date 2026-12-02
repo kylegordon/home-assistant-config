@@ -298,6 +298,70 @@ template:
              | map('regex_replace', '^(.*)$', 'sensor.givtcp_df2240g031_battery_cell_\\1_voltage')
              | select('has_value') | list | count == 16 }}
 
+  # Snapshot of the battery each time a charge stops, to see whether a pack's
+  # BMS is ending charges early. DZ2239R348 does: on 2026-11-28 its cell 5 hit
+  # 3.6 V at about 75%, the BMS reset that pack to 100% and the whole charge
+  # stopped at 77% overall. GivTCP polls about every 30 s but the cell
+  # voltages only every few minutes, so at the first poll after the stop they
+  # are still the last readings taken under charge. Only Predbat grid charges
+  # count, so solar charging cut off by cloud or a load doesn't. Missed: a
+  # charge that tapers below 500 W before it stops, and a stop while GivTCP
+  # or HA is down (from_state is then unavailable). -300 rather than nearer 0
+  # because the first poll can land mid ramp-down: on 2026-11-29 a stop at 85%
+  # read -3491, -157, -53 W.
+  - triggers:
+      - trigger: numeric_state
+        entity_id: sensor.givtcp_fd2308f368_battery_power
+        above: -300
+    conditions:
+      - condition: template
+        value_template: "{{ trigger.from_state.state | float(0) < -500 }}"
+      - condition: template
+        value_template: "{{ has_value('sensor.givtcp_fd2308f368_soc') }}"
+      # As in tin_hut_heating.yaml: the run_state attribute, not the state,
+      # which a warning can replace.
+      - condition: template
+        value_template: >
+          {{ ((state_attr('predbat.status', 'run_state') or '') | string).split(',')[0] | trim
+             in ['Charging', 'Freeze charging', 'Hold charging'] }}
+    sensor:
+      - name: "Battery SoC at charge stop"
+        unique_id: battery_soc_at_charge_stop
+        unit_of_measurement: "%"
+        state_class: measurement
+        icon: mdi:battery-charging-high
+        state: "{{ states('sensor.givtcp_fd2308f368_soc') | int }}"
+        attributes:
+          # Per pack: its own SoC, cell delta, and which cell is highest.
+          packs: >
+            {%- set ns = namespace(p={}) %}
+            {%- for s in ['dx2320g655', 'dz2324g237', 'dx2319r335', 'dz2239r348', 'df2240g031'] %}
+              {%- set c = namespace(i=none, v=0, n=0) %}
+              {%- for i in range(1, 17) %}
+                {%- set v = states('sensor.givtcp_' ~ s ~ '_battery_cell_' ~ i ~ '_voltage') %}
+                {%- if v | is_number %}{% set c.n = c.n + 1 %}{% endif %}
+                {%- if v | is_number and v | float > c.v %}{% set c.i = i %}{% set c.v = v | float %}{% endif %}
+              {%- endfor %}
+              {#- A missing cell could be the high one, so all 16 or nothing. #}
+              {%- if c.n < 16 %}{% set c.i = none %}{% endif %}
+              {%- set ns.p = dict(ns.p, **{s | upper: {
+                    'soc': states('sensor.givtcp_' ~ s ~ '_battery_soc') | int(none),
+                    'delta_mv': states('sensor.givenergy_' ~ s ~ '_cell_delta') | int(none),
+                    'high_cell': c.i,
+                    'high_cell_v': c.v if c.i else none}}) %}
+            {%- endfor %}
+            {{ ns.p }}
+
+      # The recorder drops attributes after 7 days; this keeps the suspect
+      # pack's spread in long-term statistics alongside the SoC above.
+      - name: "GivEnergy DZ2239R348 cell delta at charge stop"
+        unique_id: givenergy_dz2239r348_cell_delta_at_charge_stop
+        unit_of_measurement: mV
+        state_class: measurement
+        icon: mdi:battery-sync
+        state: "{{ states('sensor.givenergy_dz2239r348_cell_delta') | int }}"
+        availability: "{{ has_value('sensor.givenergy_dz2239r348_cell_delta') }}"
+
 sensor:
   # Slow trend per pack (see the drift binary sensors above). Time-weighted,
   # because the delta updates far more often while charging, when the spread
