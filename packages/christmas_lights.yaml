@@ -11,6 +11,8 @@ group:
       - light.star_burst
       - light.christmas_star
       - switch.small_christmas_star
+      - switch.christmas_plug_1
+      - switch.christmas_plug_2
 
 template:
   - binary_sensor:
