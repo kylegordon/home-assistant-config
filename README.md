@@ -71,7 +71,7 @@ Extensive ESPHome integration with 70+ devices:
 - **Presence Detection**: Everything Presence Lite sensors with mmWave radar
 - **Displays**: Bandwidth monitoring displays, traffic lights, glow orbs
 - **Lighting**: Room switches, outdoor floodlights, shelf lighting
-- **Konnected Panels**: Wired security sensors integration
+- **Konnected Panels**: Wired window and door contacts (ESPHome) for the climate lockout and announcements, not security
 
 ### Integrations
 

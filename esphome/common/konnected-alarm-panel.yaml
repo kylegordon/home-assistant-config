@@ -1,0 +1,78 @@
+---
+# Konnected Alarm Panel (ESP8266), built from Konnected's own ESPHome
+# packages. Used here only as window/door open indicators for the climate
+# lockout (packages/climate.yaml) and announcements (packages/alarm.yaml).
+#
+# Device files include this under `packages:`, not with `<<:`. A `<<:` merge
+# drops this file's substitutions because the device file defines its own.
+#
+# Pinned to a release tag because upstream's top-level config tracks master
+# and has moved its file layout before. Renovate bumps `ref:` (see
+# renovate.json): keep it on the line directly after `url:` as an unquoted
+# tag. On a bump, set project_version to the value in upstream's
+# alarm-panel-esp8266.yaml at that tag and check the `files:` paths still
+# exist. CI only proves it compiles: if upstream renames the zone pin
+# substitutions or zone names, the build still passes but zones move pins or
+# change entity IDs. Diff the rendered binary_sensor blocks
+# (`esphome config`) before and after each bump.
+#
+# Left out of upstream's file list: the siren and warning beep (nothing is
+# wired to the alarm output) and mdns.
+#
+# common/common.yaml is deliberately not included: its wifi_info ip_address
+# id clashes with upstream's wifi package. Diagnostics are upstream's set
+# (WiFi Signal RSSI/%, IP Address, Uptime, Device ID, ESPHome Version,
+# Project version, Restart); common.yaml's Status, SSID, BSSID, MAC and scan
+# results are not carried over.
+
+substitutions:
+  project_name: konnected.alarm-panel-esp8266
+  project_version: "1.1.3"
+  sensor_debounce_time: 200ms
+  blink_on_state: "true"
+  # Zone pin mapping, from upstream's alarm-panel-esp8266.yaml
+  zone1: D1
+  zone2: D2
+  zone3: D5
+  zone4: D6
+  zone5: D7
+  zone6: D9
+  status_led: D4
+
+packages:
+  konnected:
+    url: https://github.com/konnected-io/konnected-esphome
+    ref: 2026.10.1
+    refresh: 1d
+    files:
+      - packages/core-esp8266.yaml
+      - packages/alarm-panel/zone1.yaml
+      - packages/alarm-panel/zone2.yaml
+      - packages/alarm-panel/zone3.yaml
+      - packages/alarm-panel/zone4.yaml
+      - packages/alarm-panel/zone5.yaml
+      - packages/alarm-panel/zone6.yaml
+      - packages/wifi.yaml
+      - packages/status-led.yaml
+
+esphome:
+  # Upstream appends the MAC to the name. Ours are already named konnected_N,
+  # and changing that would change the hostname HA and OTA use.
+  name_add_mac_suffix: false
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  # Upstream's fallback AP is open, and the captive portal accepts firmware
+  ap:
+    ssid: ${friendly_name}_AP
+    password: !secret wifi_password
+    ap_timeout: 3min
+
+# Upstream enables the on-device web UI in its top-level file, not a package
+web_server:
+  include_internal: true
+
+api:
+
+logger:
