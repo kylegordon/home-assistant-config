@@ -119,7 +119,7 @@ The configuration uses Home Assistant's **package system** for logical grouping:
 - **TX-Ultimate-Easy switches** (study_switch.yaml, kitchen_switch.yaml, etc.) - Touch switches with RGB feedback
 - **Sensors:** Motion (PIR), temperature, humidity, lux meters, BLE trackers
 - **Everything Presence Lite:** mmWave radar sensors (kitchen, living room, tin hut)
-- **Konnected panels:** Wired security sensor integration
+- **Konnected panels:** Wired window and door contacts (ESPHome) for the climate lockout and announcements, not security
 - **Cameras:** ESP32-CAM devices
 - **Power monitoring:** Smart plugs with energy tracking
 - **Custom doors:** Somfy RTS garage door controls (tin-hut-door-*.yaml)

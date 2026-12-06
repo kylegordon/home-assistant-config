@@ -13,5 +13,12 @@
       ],
       "datasourceTemplate": "github-tags"
     }
+  ],
+  "packageRules": [
+    {
+      "description": "Konnected also tags esphome-* builds; follow only its YYYY.N.N releases",
+      "matchDepNames": ["konnected-io/konnected-esphome"],
+      "allowedVersions": "/^\\d{4}\\.\\d+\\.\\d+$/"
+    }
   ]
 }
