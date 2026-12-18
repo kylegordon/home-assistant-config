@@ -42,7 +42,7 @@ substitutions:
 packages:
   konnected:
     url: https://github.com/konnected-io/konnected-esphome
-    ref: 2026.10.1
+    ref: 2026.12.0
     refresh: 1d
     files:
       - packages/core-esp8266.yaml
