@@ -59,6 +59,9 @@
 # Turning the helper off by hand during a session brings the loads back for
 # the rest of it, unless Home Assistant restarts while the session is on or
 # the forecast goes short.
+# Session slots that overlap a planned car-charging dispatch are priced at
+# peak plus the session reward in Predbat, so it runs the house from the
+# battery (see Load shed power down import rate).
 #
 # The phone shows a persistent notification for as long as any shed is on,
 # saying why; it clears when the shed ends.
@@ -485,6 +488,120 @@ automation:
       - action: input_boolean.turn_off
         target:
           entity_id: input_boolean.load_shed
+
+  # Power-down sessions during a planned car-charging dispatch. Octopus lowers
+  # the import rate inside a planned Intelligent dispatch, so Predbat prices a
+  # power-down slot that overlaps one at the cheap rate plus the session
+  # reward. That is less than it values the battery at, so it holds the
+  # battery and the house imports, though the car isn't charging and the slot
+  # really costs peak. This sets Predbat's import price for each such slot to
+  # peak plus the reward (Predbat's manual import rates), so it runs the house
+  # from the battery. A price is kept if the dispatch is later dropped: peak
+  # plus the reward is right either way. Predbat forgets the prices when it
+  # restarts, so the 5-minute check sends any its select no longer lists.
+  - alias: Load shed power down import rate
+    id: load_shed_power_down_import_rate
+    description: Price power-down slots that overlap a planned dispatch at peak plus the reward in Predbat.
+    mode: single
+    max_exceeded: silent
+    # The 5-minute poll runs often; keep enough to see why a run set nothing.
+    trace:
+      stored_traces: 30
+    triggers:
+      # No to: or from:, so attribute changes (new sessions, new dispatches)
+      # trigger too.
+      - trigger: state
+        entity_id: event.octopus_energy_a_0ed31652_octoplus_power_down_events
+      - trigger: state
+        entity_id: binary_sensor.octopus_energy_00000000_0002_4000_8020_000000137e68_intelligent_dispatching
+      - trigger: time_pattern
+        minutes: "/5"
+      - trigger: homeassistant
+        event: start
+    variables:
+      # Predbat's octopus_saving_session_octopoints_per_penny, left at its
+      # default in apps.yaml.
+      points_per_penny: 8
+      # Peak import price in pence: the highest rate today or tomorrow, as the
+      # tariff has two rates. A slot's own rate can't be used, since the rate
+      # feed lowers it inside a dispatch. None without rates, which sets
+      # nothing.
+      peak: >
+        {% set ns = namespace(high=none) %}
+        {% for e in ['event.octopus_energy_electricity_22j0090022_1800028864966_current_day_rates',
+                     'event.octopus_energy_electricity_22j0090022_1800028864966_next_day_rates'] %}
+          {% for r in state_attr(e, 'rates') or [] if r is mapping %}
+            {% set v = r.get('value_inc_vat') | float(none) %}
+            {% if v is not none and (ns.high is none or v > ns.high) %}{% set ns.high = v %}{% endif %}
+          {% endfor %}
+        {% endfor %}
+        {{ ns.high * 100 if ns.high is not none else none }}
+      # Predbat's slot labels ("Mon 16:00=36.99"), local time, for every
+      # half hour of a joined session from the current one onwards that a
+      # planned dispatch overlaps. Predbat takes up to 7 days ahead, but a
+      # label 7 days on names today's slot again, so this stops at 6. Slots
+      # the select already lists at that price are left out, so Predbat
+      # doesn't replan every 5 minutes. One price per slot, the first
+      # session's, should two sessions overlap.
+      options: >
+        {% set now_ts = now().timestamp() %}
+        {% set ns = namespace(d=[], have=[], out=[], seen=[], hit=false) %}
+        {% for s in states('select.predbat_manual_import_rates').split(',') %}
+          {% set p = s | replace('+', '') | trim %}
+          {% set p = p.split('=') %}
+          {% if p | count == 2 and p[1] | float(none) is not none %}
+            {% set ns.have = ns.have + [(p[0] | trim) ~ '=' ~ (p[1] | float | round(2))] %}
+          {% endif %}
+        {% endfor %}
+        {% for d in state_attr('binary_sensor.octopus_energy_00000000_0002_4000_8020_000000137e68_intelligent_dispatching', 'planned_dispatches') or []
+               if d is mapping %}
+          {% set ds = as_datetime(d.get('start') | string, none) %}
+          {% set de = as_datetime(d.get('end') | string, none) %}
+          {% if ds is not none and de is not none %}
+            {% set ns.d = ns.d + [[ds.timestamp(), de.timestamp()]] %}
+          {% endif %}
+        {% endfor %}
+        {% if peak | float(none) is not none and ns.d %}
+          {% for ev in state_attr('event.octopus_energy_a_0ed31652_octoplus_power_down_events', 'joined_events') or []
+                 if ev is mapping %}
+            {% set es = as_datetime(ev.get('start') | string, none) %}
+            {% set ee = as_datetime(ev.get('end') | string, none) %}
+            {% set pts = ev.get('octopoints_per_kwh') | float(none) %}
+            {% if es is not none and ee is not none and pts is not none and ee.timestamp() > now_ts %}
+              {% set price = (peak | float + pts / points_per_penny) | round(2) %}
+              {% set first = ([es.timestamp(), now_ts] | max // 1800 * 1800) | int %}
+              {% set last = [ee.timestamp(), now_ts + 6 * 86400] | min | int %}
+              {% for t in range(first, last, 1800) %}
+                {% set ns.hit = false %}
+                {% for d in ns.d if d[0] < t + 1800 and d[1] > t %}
+                  {% set ns.hit = true %}
+                {% endfor %}
+                {% set label = (as_datetime(t) | as_local).strftime('%a %H:%M') %}
+                {% set o = label ~ '=' ~ price %}
+                {% if ns.hit and label not in ns.seen %}
+                  {% set ns.seen = ns.seen + [label] %}
+                  {% if o not in ns.have %}{% set ns.out = ns.out + [o] %}{% endif %}
+                {% endif %}
+              {% endfor %}
+            {% endif %}
+          {% endfor %}
+        {% endif %}
+        {{ ns.out }}
+    conditions:
+      - condition: template
+        value_template: "{{ options | count > 0 }}"
+    actions:
+      # Predbat reads the call itself; it replaces any price already set for
+      # the slot. One refused slot doesn't stop the rest.
+      - repeat:
+          for_each: "{{ options }}"
+          sequence:
+            - action: select.select_option
+              continue_on_error: true
+              target:
+                entity_id: select.predbat_manual_import_rates
+              data:
+                option: "{{ repeat.item }}"
 
   # Any shed ending, so a later hand-set shed isn't taken for an automatic or
   # power-down one. Start-up covers a restart between a start automation's
