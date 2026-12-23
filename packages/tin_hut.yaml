@@ -149,15 +149,49 @@ automation:
           entity_id:
             - light.outside_lights
 
+  # Opening a door turns the lights and radio on, but if nobody is then
+  # detected the occupancy sensor never changes, so there is no change to off
+  # to act on. The check every five minutes covers that: with nobody detected
+  # for ten minutes and any of the lights on for ten, it turns the lights and
+  # radio off. It looks at the lights only, so a radio playing with them all
+  # off is left alone. It is polled because a restart would drop a trigger's
+  # for:. After a restart the ten minutes start again.
   - alias: Tin Hut Not Occupied
     id: tin_hut_not_occupied
-    trigger:
-      - platform: state
+    triggers:
+      - trigger: state
         entity_id: binary_sensor.tin_hut_occupied
         to: 'off'
         for:
           minutes: 5
-    action:
+        id: emptied
+      - trigger: time_pattern
+        minutes: "/5"
+        id: check
+    conditions:
+      - condition: or
+        conditions:
+          - condition: trigger
+            id: emptied
+          - condition: and
+            conditions:
+              - condition: state
+                entity_id: binary_sensor.tin_hut_occupied
+                state: 'off'
+                for:
+                  minutes: 10
+              - condition: state
+                entity_id:
+                  - switch.tin_hut_lights_relay
+                  - switch.workbench_lighting
+                  - light.tin_hut_shelf_lights_bench
+                  - light.tin_hut_shelf_lights_left
+                  - light.tin_hut_shelf_lights_right
+                match: any
+                state: 'on'
+                for:
+                  minutes: 10
+    actions:
       - action: homeassistant.turn_off
         entity_id:
           - switch.tin_hut_lights_relay
