@@ -40,8 +40,9 @@ timer:
     name: Outside lights hold
     icon: mdi:timer-outline
     # How long the outside lights stay on after the most recent person
-    # detection on any watched camera. Every detection restarts it, so the
-    # window is measured from the last detection rather than the first.
+    # detection on any watched camera, car arrival or Tin Hut door opening.
+    # Each one restarts it, so the window is measured from the last rather
+    # than the first.
     duration: "00:05:00"
     # Survive a Home Assistant restart, so a hold that is still running when HA
     # goes down resumes instead of being lost.
@@ -354,33 +355,47 @@ automation:
     # The old trigger list turned the lights off five minutes after *any one*
     # camera went clear, even while another still had a person in frame, and
     # counted a momentary tracking stutter as the person having left.
-    trigger:
-      - platform: event
+    triggers:
+      - trigger: event
         event_type: timer.finished
         event_data:
           entity_id: timer.outside_lights_hold
-    action:
+    actions:
       # Someone standing still can outlast the hold if Frigate stops emitting
       # events for them, so re-arm rather than going dark on a person who is
       # demonstrably still there. Occupancy is read as a level here, which is
       # what it is good for — it is only unreliable as a trigger.
       - if:
-          - condition: state
-            entity_id:
-              - binary_sensor.back_door_person_occupancy
-              - binary_sensor.driveway_person_occupancy
-              - binary_sensor.driveway_tin_hut_person_occupancy
-              - binary_sensor.front_door_person_occupancy
-            state: "on"
-            match: any
+          - condition: or
+            conditions:
+              - condition: state
+                entity_id:
+                  - binary_sensor.back_door_person_occupancy
+                  - binary_sensor.driveway_person_occupancy
+                  - binary_sensor.driveway_tin_hut_person_occupancy
+                  - binary_sensor.front_door_person_occupancy
+                state: "on"
+                match: any
+              # Opening a Tin Hut door starts the hold too, and the cameras
+              # above cannot see someone working inside. They can be in there
+              # for hours, so this only counts until sunrise.
+              - condition: and
+                conditions:
+                  - condition: state
+                    entity_id: binary_sensor.tin_hut_occupied
+                    state: "on"
+                  - condition: state
+                    entity_id: sun.sun
+                    state: "below_horizon"
         then:
-          - service: timer.start
+          - action: timer.start
             target:
               entity_id: timer.outside_lights_hold
         else:
-          - service: homeassistant.turn_off
-            entity_id:
-              - light.outside_lights
+          - action: homeassistant.turn_off
+            target:
+              entity_id:
+                - light.outside_lights
 
   - alias: Outside lights startup reconcile
     id: outside_lights_startup_reconcile
