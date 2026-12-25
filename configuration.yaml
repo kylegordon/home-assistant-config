@@ -135,6 +135,7 @@ zone: !include zones/places.yaml
 shell_command: !include shell_commands.yaml
 climate: !include climate.yaml
 template: !include template.yaml
+thermal_comfort: !include thermal_comfort.yaml
 
 # Merged Includes
 automation: !include_dir_list automation
