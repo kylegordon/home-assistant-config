@@ -78,7 +78,7 @@ This is a **Home Assistant configuration repository** (27MB, 221 YAML files) for
 - **`configuration.yaml`** - Main HA config with extensive includes
 - **`secrets.yaml`** - **NEVER COMMIT THIS** (in .gitignore, use `travis_secrets.yaml` as template)
 - **`travis_secrets.yaml`** - Template for secrets (commit-safe with dummy values)
-- Individual entity files: `sensors.yaml`, `lights.yaml`, `switches.yaml`, `climate.yaml`, etc.
+- Individual entity files: `sensors.yaml`, `lights.yaml`, `switches.yaml`, `climate.yaml`, `thermal_comfort.yaml`, etc.
 
 ### Directory Layout
 ```

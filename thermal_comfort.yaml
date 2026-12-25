@@ -1,0 +1,39 @@
+---
+# Keep each unique_id: the entity IDs hang off it.
+- sensor:
+    - name: Living Room
+      unique_id: living_room_thermal_comfort
+      temperature_sensor: sensor.living_room_multi_sensor_temperature
+      humidity_sensor: sensor.living_room_multi_sensor_humidity
+    - name: Dining Nook
+      unique_id: dining_nook_thermal_comfort
+      temperature_sensor: sensor.nook_multi_sensor_temperature
+      humidity_sensor: sensor.nook_multi_sensor_humidity
+    - name: Hall
+      unique_id: hall_thermal_comfort
+      temperature_sensor: sensor.hallway_multi_sensor_temperature
+      humidity_sensor: sensor.hallway_multi_sensor_humidity
+    - name: Bathroom
+      unique_id: bathroom_thermal_comfort
+      temperature_sensor: sensor.bathroom_multi_sensor_temperature
+      humidity_sensor: sensor.bathroom_multi_sensor_humidity
+    - name: Front Hall
+      unique_id: front_hall_thermal_comfort
+      temperature_sensor: sensor.front_hall_lywsd03mmc_temperature
+      humidity_sensor: sensor.front_hall_lywsd03mmc_humidity
+    - name: Craft Room
+      unique_id: craft_room_thermal_comfort
+      temperature_sensor: sensor.craft_room_multi_sensor_temperature
+      humidity_sensor: sensor.craft_room_multi_sensor_humidity
+    - name: Study
+      unique_id: study_thermal_comfort
+      temperature_sensor: sensor.study_multi_sensor_temperature
+      humidity_sensor: sensor.study_multi_sensor_humidity
+    - name: Guest Room
+      unique_id: guest_room_thermal_comfort
+      temperature_sensor: sensor.guest_room_multi_sensor_temperature
+      humidity_sensor: sensor.guest_room_multi_sensor_humidity
+    - name: Master Bedroom
+      unique_id: master_bedroom_thermal_comfort
+      temperature_sensor: sensor.master_bedroom_multi_sensor_temperature
+      humidity_sensor: sensor.master_bedroom_multi_sensor_humidity
