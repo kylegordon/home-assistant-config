@@ -139,6 +139,7 @@ thermal_comfort: !include thermal_comfort.yaml
 
 # Merged Includes
 automation: !include_dir_list automation
+automation ui: !include automations.yaml
 scene: !include_dir_list scenes
 
 # Merged items requiring a dictionary

@@ -39,7 +39,7 @@ remark --no-stdout --color --frail --use preset-lint-recommended .
 **Home Assistant config check (required if you touch HA config — root files, `packages/`, `automation/`, etc.):**
 ```bash
 cp travis_secrets.yaml secrets.yaml
-touch fullchain.pem privkey.pem
+touch fullchain.pem privkey.pem automations.yaml
 docker run --rm -v $(pwd):/config homeassistant/home-assistant:stable \
   python -m homeassistant --config /config --script check_config --info all
 ```
@@ -63,6 +63,7 @@ CI validates every `esphome/*.yaml` device in a matrix, against both `stable` an
 
 - `!include_dir_named packages` — `packages/*.yaml`, each file is a named dict; this is where most real configuration lives (see below).
 - `!include_dir_list automation` — `automation/*.yaml`, each file is one list item (a single automation).
+- `automation ui: !include automations.yaml` — automations made in the Home Assistant UI or through its API. Home Assistant writes this file on the server; it is gitignored, so a fresh checkout needs an empty one for the config check.
 - `!include_dir_merge_named scripts/` — `scripts/*.yaml`, merged into one named dict.
 - `!include_dir_named input_select`, `input_boolean` — same named-dict pattern.
 - `!include_dir_list scenes` — `scenes/*.yaml`.

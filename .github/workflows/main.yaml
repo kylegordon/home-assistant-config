@@ -41,6 +41,7 @@ jobs:
           sudo mkdir -p /github/workspace/tmp
           sudo touch fullchain.pem
           sudo touch privkey.pem
+          sudo touch automations.yaml
       - name: Home Assistant Version
         uses: "docker://homeassistant/home-assistant:stable"
         with:
@@ -62,6 +63,7 @@ jobs:
           sudo mkdir -p /github/workspace/tmp
           sudo touch fullchain.pem
           sudo touch privkey.pem
+          sudo touch automations.yaml
       - name: Home Assistant Version
         uses: "docker://homeassistant/home-assistant:beta"
         with:
@@ -83,6 +85,7 @@ jobs:
           sudo mkdir -p /github/workspace/tmp
           sudo touch fullchain.pem
           sudo touch privkey.pem
+          sudo touch automations.yaml
       - name: Home Assistant Version
         uses: "docker://homeassistant/home-assistant:rc"
         with:
@@ -104,6 +107,7 @@ jobs:
           sudo mkdir -p /github/workspace/tmp
           sudo touch fullchain.pem
           sudo touch privkey.pem
+          sudo touch automations.yaml
       - name: Home Assistant Version
         uses: "docker://homeassistant/home-assistant:dev"
         with:
