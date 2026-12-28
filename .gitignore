@@ -15,3 +15,4 @@ privkey.pem
 .vscode/
 .rpi-tracking/
 .storage/
+automations.yaml
