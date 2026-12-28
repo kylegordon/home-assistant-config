@@ -51,7 +51,7 @@ This is a **Home Assistant configuration repository** (27MB, 221 YAML files) for
    - **Prerequisites (MUST be done first):**
      ```bash
      cp travis_secrets.yaml secrets.yaml
-     touch fullchain.pem privkey.pem
+     touch fullchain.pem privkey.pem automations.yaml
      ```
    - **Validation command:**
      ```bash
@@ -132,7 +132,7 @@ The configuration uses Home Assistant's **package system** for logical grouping:
 - For validation, copy templates to actual secrets files (see validation steps above)
 
 ### SSL Certificate Stubs
-- **ALWAYS** create stub files before HA validation: `touch fullchain.pem privkey.pem`
+- **ALWAYS** create stub files before HA validation: `touch fullchain.pem privkey.pem automations.yaml`
 - These are referenced in configuration but not used in validation
 
 ### ESPHome Common Packages
@@ -187,7 +187,7 @@ The "final" job name in ESPHome workflows is used by GitHub branch protection ru
 ### For Home Assistant Config Changes
 1. Edit YAML files in root, `packages/`, `automation/`, etc.
 2. Run `yamllint -c .github/yamllint-config.yml .`
-3. Create stub files and secrets: `cp travis_secrets.yaml secrets.yaml && touch fullchain.pem privkey.pem`
+3. Create stub files and secrets: `cp travis_secrets.yaml secrets.yaml && touch fullchain.pem privkey.pem automations.yaml`
 4. Validate with Docker (see validation steps above)
 5. **DO NOT** commit `secrets.yaml`, `fullchain.pem`, `privkey.pem` (they're in .gitignore)
 
@@ -257,7 +257,7 @@ docker run --rm -v $(pwd):/src pipelinecomponents/remark-lint:latest \
 
 # Prepare for Home Assistant validation
 cp travis_secrets.yaml secrets.yaml
-touch fullchain.pem privkey.pem
+touch fullchain.pem privkey.pem automations.yaml
 
 # Validate Home Assistant config
 docker run --rm -v $(pwd):/config homeassistant/home-assistant:stable \
