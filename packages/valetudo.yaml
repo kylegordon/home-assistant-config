@@ -179,6 +179,7 @@ script:
   # One per room, called by name from the scheduler component.
   vacuum_clean_fronthall:
     alias: vacuum_clean_fronthall
+    mode: restart
     sequence:
       - action: script.vacuum_clean_rooms
         data:
@@ -186,6 +187,7 @@ script:
 
   vacuum_clean_livingroom:
     alias: vacuum_clean_livingroom
+    mode: restart
     sequence:
       - action: script.vacuum_clean_rooms
         data:
@@ -193,6 +195,7 @@ script:
 
   vacuum_clean_diningarea:
     alias: vacuum_clean_diningarea
+    mode: restart
     sequence:
       - action: script.vacuum_clean_rooms
         data:
@@ -200,6 +203,7 @@ script:
 
   vacuum_clean_bootroom:
     alias: vacuum_clean_bootroom
+    mode: restart
     sequence:
       - action: script.vacuum_clean_rooms
         data:
@@ -207,6 +211,7 @@ script:
 
   vacuum_clean_kitchen:
     alias: vacuum_clean_kitchen
+    mode: restart
     sequence:
       - action: script.vacuum_clean_rooms
         data:
@@ -214,6 +219,7 @@ script:
 
   vacuum_clean_hallway:
     alias: vacuum_clean_hallway
+    mode: restart
     sequence:
       - action: script.vacuum_clean_rooms
         data:
@@ -221,6 +227,7 @@ script:
 
   vacuum_clean_bathroom:
     alias: vacuum_clean_bathroom
+    mode: restart
     sequence:
       - action: script.vacuum_clean_rooms
         data:
@@ -228,6 +235,7 @@ script:
 
   vacuum_clean_study:
     alias: vacuum_clean_study
+    mode: restart
     sequence:
       - action: script.vacuum_clean_rooms
         data:
@@ -235,6 +243,7 @@ script:
 
   vacuum_clean_craftroom:
     alias: vacuum_clean_craftroom
+    mode: restart
     sequence:
       - action: script.vacuum_clean_rooms
         data:
@@ -242,6 +251,7 @@ script:
 
   vacuum_clean_guestroom:
     alias: vacuum_clean_guestroom
+    mode: restart
     sequence:
       - action: script.vacuum_clean_rooms
         data:
@@ -249,6 +259,7 @@ script:
 
   vacuum_clean_bedroom:
     alias: vacuum_clean_bedroom
+    mode: restart
     sequence:
       - action: script.vacuum_clean_rooms
         data:
@@ -256,6 +267,7 @@ script:
 
   vacuum_clean_ensuite:
     alias: vacuum_clean_ensuite
+    mode: restart
     sequence:
       - action: script.vacuum_clean_rooms
         data:
