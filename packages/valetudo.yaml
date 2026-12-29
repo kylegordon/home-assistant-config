@@ -1,41 +1,43 @@
 ---
 homeassistant:
   customize:
+    # area is the Home Assistant area name. The robot's own rooms are linked to areas
+    # in the settings of vacuum.valetudo_confusedmeaslyraccoon.
     input_boolean.vacuum_fronthall:
-      room_id: "12"
+      area: "Front Hall"
       mode: "vacuum_and_mop"
     input_boolean.vacuum_livingroom:
-      room_id: "13"
+      area: "Living Room"
       mode: "vacuum_and_mop"
     input_boolean.vacuum_diningarea:
-      room_id: "9"
+      area: "Dining Nook"
       mode: "vacuum_and_mop"
     input_boolean.vacuum_bootroom:
-      room_id: "10"
+      area: "Boot Room"
       mode: "vacuum_and_mop"
     input_boolean.vacuum_kitchen:
-      room_id: "11"
+      area: "Kitchen"
       mode: "vacuum_and_mop"
     input_boolean.vacuum_hallway:
-      room_id: "8"
+      area: "Hallway"
       mode: "vacuum_and_mop"
     input_boolean.vacuum_bathroom:
-      room_id: "7"
+      area: "Bathroom"
       mode: "vacuum_and_mop"
     input_boolean.vacuum_study:
-      room_id: "6"
+      area: "Study"
       mode: "vacuum"
     input_boolean.vacuum_craftroom:
-      room_id: "5"
+      area: "Craft Room"
       mode: "vacuum"
     input_boolean.vacuum_guestroom:
-      room_id: "3"
+      area: "Guest Bedroom"
       mode: "vacuum"
     input_boolean.vacuum_bedroom:
-      room_id: "2"
+      area: "Master Bedroom"
       mode: "vacuum"
     input_boolean.vacuum_ensuite:
-      room_id: "1"
+      area: "Ensuite"
       mode: "vacuum_and_mop"
 
 # Error handling
@@ -95,257 +97,178 @@ group:
       - input_boolean.vacuum_ensuite
 
 script:
-  vacuum_clean_segments:
+  vacuum_clean_rooms:
+    alias: vacuum_clean_rooms
+    description: Clean the given rooms, or the ones ticked in group.vacuum_rooms.
+    icon: mdi:robot-vacuum
+    mode: restart  # a new request replaces the last one
+    fields:
+      rooms:
+        description: Room toggles to clean. Leave out to clean the ticked rooms.
+        selector:
+          entity:
+            multiple: true
+            filter:
+              domain: input_boolean
     sequence:
-      - service: script.turn_on
+      - variables:
+          selected: >-
+            {{ expand(rooms) | map(attribute='entity_id') | list if rooms is defined
+               else expand('group.vacuum_rooms') | selectattr('state', 'eq', 'on')
+                    | map(attribute='entity_id') | list }}
+          names: "{{ selected | map('state_attr', 'friendly_name') | join(', ') }}"
+          areas: "{{ selected | map('state_attr', 'area') | map('area_id') | list }}"
+          # The robot has one mode per job, so only mop when every room allows it.
+          clean_mode: >-
+            {{ 'vacuum_and_mop' if selected | map('state_attr', 'mode')
+               | reject('eq', 'vacuum_and_mop') | list | count == 0 else 'vacuum' }}
+      - if: "{{ selected | count == 0 }}"
+        then:
+          - stop: No rooms selected
+            error: true
+      # Checked before the mode is changed, which would affect a job already running.
+      - if: "{{ none in areas }}"
+        then:
+          - action: notify.mobile_app_nothing_phone_2
+            continue_on_error: true
+            data:
+              title: "Vacuuming"
+              message: "Not cleaning {{ names }}: a room has no matching Home Assistant area."
+              data:
+                clickAction: "/lovelace/vacuum"
+                url: "/lovelace/vacuum"
+          - stop: No Home Assistant area found for a room
+            error: true
+      - action: select.select_option
         target:
-          entity_id: script.vacuum_clean_segments_message
+          entity_id: select.valetudo_confusedmeaslyraccoon_mode
         data:
-          variables:
-            segments: '{{expand("group.vacuum_rooms") | selectattr("state","eq","on")
-              | map(attribute="attributes.room_id") | list | to_json}}'
-    mode: single
-    alias: vacuum_clean_segments
-    icon: mdi:arrow-right
-  vacuum_clean_segments_message:
-    # Creates the MQTT message for Valetudo
-    alias: vacuum_clean_segments_message
-    sequence:
-      - service: mqtt.publish
-        data:
-          topic: valetudo/ConfusedMeaslyRaccoon/OperationModeControlCapability/preset/set
-          payload: "{{mode|default('vacuum_and_mop')}}"
-      - service: mqtt.publish
-        data:
-          topic: valetudo/ConfusedMeaslyRaccoon/MapSegmentationCapability/clean/set
-          payload: '{"segment_ids": {{segments}}}'
-    mode: single
-
-  # A series of script calls to clean rooms. Called from the scheduler component.
-  vacuum_clean_fronthall:
-    alias: vacuum_clean_fronthall
-    mode: single
-    sequence:
-      - service: script.turn_on
+          option: "{{ clean_mode }}"
+      - wait_template: "{{ is_state('select.valetudo_confusedmeaslyraccoon_mode', clean_mode) }}"
+        timeout: "00:00:30"
+      - if: "{{ not wait.completed }}"
+        then:
+          - action: notify.mobile_app_nothing_phone_2
+            continue_on_error: true
+            data:
+              title: "Vacuuming"
+              message: "Not cleaning {{ names }}: could not set the cleaning mode."
+              data:
+                clickAction: "/lovelace/vacuum"
+                url: "/lovelace/vacuum"
+          - stop: Could not set the cleaning mode
+            error: true
+      - action: vacuum.clean_area
         target:
-          entity_id: script.vacuum_clean_segments_message
+          entity_id: vacuum.valetudo_confusedmeaslyraccoon
         data:
-          variables:
-            segments: '{{expand("input_boolean.vacuum_fronthall") | map(attribute="attributes.room_id") | list | to_json }}'
-            mode: '{{ states.input_boolean.vacuum_fronthall.attributes.mode }}'
-      - service: notify.mobile_app_nothing_phone_2
+          cleaning_area_id: "{{ areas }}"
+      - wait_template: "{{ is_state('vacuum.valetudo_confusedmeaslyraccoon', 'cleaning') }}"
+        timeout: "00:10:00"
+      - action: notify.mobile_app_nothing_phone_2
+        continue_on_error: true
         data:
           title: "Vacuuming"
-          message: "Vacuuming of the front hall has started."
+          message: >-
+            {{ ('Vacuuming and mopping' if clean_mode == 'vacuum_and_mop' else 'Vacuuming') ~ ' has started: '
+               if wait.completed else 'SnowWhite did not start cleaning: ' }}{{ names }}
           data:
             clickAction: "/lovelace/vacuum"
             url: "/lovelace/vacuum"
+
+  # One per room, called by name from the scheduler component.
+  vacuum_clean_fronthall:
+    alias: vacuum_clean_fronthall
+    mode: restart
+    sequence:
+      - action: script.vacuum_clean_rooms
+        data:
+          rooms: input_boolean.vacuum_fronthall
 
   vacuum_clean_livingroom:
     alias: vacuum_clean_livingroom
-    mode: single
+    mode: restart
     sequence:
-      - service: script.turn_on
-        target:
-          entity_id: script.vacuum_clean_segments_message
+      - action: script.vacuum_clean_rooms
         data:
-          variables:
-            segments: '{{expand("input_boolean.vacuum_livingroom") | map(attribute="attributes.room_id") | list | to_json }}'
-            mode: '{{ states.input_boolean.vacuum_livingroom.attributes.mode }}'
-      - service: notify.mobile_app_nothing_phone_2
-        data:
-          title: "Vacuuming"
-          message: "Vacuuming of the living room has started."
-          data:
-            clickAction: "/lovelace/vacuum"
-            url: "/lovelace/vacuum"
+          rooms: input_boolean.vacuum_livingroom
 
   vacuum_clean_diningarea:
     alias: vacuum_clean_diningarea
-    mode: single
+    mode: restart
     sequence:
-      - service: script.turn_on
-        target:
-          entity_id: script.vacuum_clean_segments_message
+      - action: script.vacuum_clean_rooms
         data:
-          variables:
-            segments: '{{expand("input_boolean.vacuum_diningarea") | map(attribute="attributes.room_id") | list | to_json }}'
-            mode: '{{ states.input_boolean.vacuum_diningarea.attributes.mode }}'
-      - service: notify.mobile_app_nothing_phone_2
-        data:
-          title: "Vacuuming"
-          message: "Vacuuming of the dining area has started."
-          data:
-            clickAction: "/lovelace/vacuum"
-            url: "/lovelace/vacuum"
+          rooms: input_boolean.vacuum_diningarea
 
   vacuum_clean_bootroom:
     alias: vacuum_clean_bootroom
-    mode: single
+    mode: restart
     sequence:
-      - service: script.turn_on
-        target:
-          entity_id: script.vacuum_clean_segments_message
+      - action: script.vacuum_clean_rooms
         data:
-          variables:
-            segments: '{{expand("input_boolean.vacuum_bootroom") | map(attribute="attributes.room_id") | list | to_json }}'
-            mode: '{{ states.input_boolean.vacuum_bootroom.attributes.mode }}'
-      - service: notify.mobile_app_nothing_phone_2
-        data:
-          title: "Vacuuming"
-          message: "Vacuuming of the boot room has started."
-          data:
-            clickAction: "/lovelace/vacuum"
-            url: "/lovelace/vacuum"
+          rooms: input_boolean.vacuum_bootroom
 
   vacuum_clean_kitchen:
     alias: vacuum_clean_kitchen
-    mode: single
+    mode: restart
     sequence:
-      - service: script.turn_on
-        target:
-          entity_id: script.vacuum_clean_segments_message
+      - action: script.vacuum_clean_rooms
         data:
-          variables:
-            segments: '{{expand("input_boolean.vacuum_kitchen") | map(attribute="attributes.room_id") | list | to_json }}'
-            mode: '{{ states.input_boolean.vacuum_kitchen.attributes.mode }}'
-      - service: notify.mobile_app_nothing_phone_2
-        data:
-          title: "Vacuuming"
-          message: "Vacuuming of the kitchen has started."
-          data:
-            clickAction: "/lovelace/vacuum"
-            url: "/lovelace/vacuum"
+          rooms: input_boolean.vacuum_kitchen
 
   vacuum_clean_hallway:
     alias: vacuum_clean_hallway
-    mode: single
+    mode: restart
     sequence:
-      - service: script.turn_on
-        target:
-          entity_id: script.vacuum_clean_segments_message
+      - action: script.vacuum_clean_rooms
         data:
-          variables:
-            segments: '{{expand("input_boolean.vacuum_hallway") | map(attribute="attributes.room_id") | list | to_json }}'
-            mode: '{{ states.input_boolean.vacuum_hallway.attributes.mode }}'
-      - service: notify.mobile_app_nothing_phone_2
-        data:
-          title: "Vacuuming"
-          message: "Vacuuming of the hallway has started."
-          data:
-            clickAction: "/lovelace/vacuum"
-            url: "/lovelace/vacuum"
+          rooms: input_boolean.vacuum_hallway
 
   vacuum_clean_bathroom:
     alias: vacuum_clean_bathroom
-    mode: single
+    mode: restart
     sequence:
-      - service: script.turn_on
-        target:
-          entity_id: script.vacuum_clean_segments_message
+      - action: script.vacuum_clean_rooms
         data:
-          variables:
-            segments: '{{expand("input_boolean.vacuum_bathroom") | map(attribute="attributes.room_id") | list | to_json }}'
-            mode: '{{ states.input_boolean.vacuum_bathroom.attributes.mode }}'
-      - service: notify.mobile_app_nothing_phone_2
-        data:
-          title: "Vacuuming"
-          message: "Vacuuming of the bathroom has started."
-          data:
-            clickAction: "/lovelace/vacuum"
-            url: "/lovelace/vacuum"
+          rooms: input_boolean.vacuum_bathroom
 
   vacuum_clean_study:
     alias: vacuum_clean_study
-    mode: single
+    mode: restart
     sequence:
-      - service: script.turn_on
-        target:
-          entity_id: script.vacuum_clean_segments_message
+      - action: script.vacuum_clean_rooms
         data:
-          variables:
-            segments: '{{expand("input_boolean.vacuum_study") | map(attribute="attributes.room_id") | list | to_json }}'
-            mode: '{{ states.input_boolean.vacuum_study.attributes.mode }}'
-      - service: notify.mobile_app_nothing_phone_2
-        data:
-          title: "Vacuuming"
-          message: "Vacuuming of the study has started."
-          data:
-            clickAction: "/lovelace/vacuum"
-            url: "/lovelace/vacuum"
+          rooms: input_boolean.vacuum_study
 
   vacuum_clean_craftroom:
     alias: vacuum_clean_craftroom
-    mode: single
+    mode: restart
     sequence:
-      - service: script.turn_on
-        target:
-          entity_id: script.vacuum_clean_segments_message
+      - action: script.vacuum_clean_rooms
         data:
-          variables:
-            segments: '{{expand("input_boolean.vacuum_craftroom") | map(attribute="attributes.room_id") | list | to_json }}'
-            mode: '{{ states.input_boolean.vacuum_craftroom.attributes.mode }}'
-      - service: notify.mobile_app_nothing_phone_2
-        data:
-          title: "Vacuuming"
-          message: "Vacuuming of the craft room has started."
-          data:
-            clickAction: "/lovelace/vacuum"
-            url: "/lovelace/vacuum"
+          rooms: input_boolean.vacuum_craftroom
 
   vacuum_clean_guestroom:
     alias: vacuum_clean_guestroom
-    mode: single
+    mode: restart
     sequence:
-      - service: script.turn_on
-        target:
-          entity_id: script.vacuum_clean_segments_message
+      - action: script.vacuum_clean_rooms
         data:
-          variables:
-            segments: '{{expand("input_boolean.vacuum_guestroom") | map(attribute="attributes.room_id") | list | to_json }}'
-            mode: '{{ states.input_boolean.vacuum_guestroom.attributes.mode }}'
-      - service: notify.mobile_app_nothing_phone_2
-        data:
-          title: "Vacuuming"
-          message: "Vacuuming of the guest room has started."
-          data:
-            clickAction: "/lovelace/vacuum"
-            url: "/lovelace/vacuum"
+          rooms: input_boolean.vacuum_guestroom
 
   vacuum_clean_bedroom:
     alias: vacuum_clean_bedroom
-    mode: single
+    mode: restart
     sequence:
-      - service: script.turn_on
-        target:
-          entity_id: script.vacuum_clean_segments_message
+      - action: script.vacuum_clean_rooms
         data:
-          variables:
-            segments: '{{expand("input_boolean.vacuum_bedroom") | map(attribute="attributes.room_id") | list | to_json }}'
-            mode: '{{ states.input_boolean.vacuum_bedroom.attributes.mode }}'
-      - service: notify.mobile_app_nothing_phone_2
-        data:
-          title: "Vacuuming"
-          message: "Vacuuming of the bedroom has started."
-          data:
-            clickAction: "/lovelace/vacuum"
-            url: "/lovelace/vacuum"
+          rooms: input_boolean.vacuum_bedroom
 
   vacuum_clean_ensuite:
     alias: vacuum_clean_ensuite
-    mode: single
+    mode: restart
     sequence:
-      - service: script.turn_on
-        target:
-          entity_id: script.vacuum_clean_segments_message
+      - action: script.vacuum_clean_rooms
         data:
-          variables:
-            segments: '{{expand("input_boolean.vacuum_ensuite") | map(attribute="attributes.room_id") | list | to_json }}'
-            mode: '{{ states.input_boolean.vacuum_ensuite.attributes.mode }}'
-      - service: notify.mobile_app_nothing_phone_2
-        data:
-          title: "Vacuuming"
-          message: "Vacuuming of the ensuite has started."
-          data:
-            clickAction: "/lovelace/vacuum"
-            url: "/lovelace/vacuum"
+          rooms: input_boolean.vacuum_ensuite
