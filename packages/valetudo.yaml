@@ -114,11 +114,11 @@ script:
       - service: mqtt.publish
         data:
           topic: valetudo/ConfusedMeaslyRaccoon/OperationModeControlCapability/preset/set
-          payload_template: "{{mode|default('vacuum_and_mop')}}"
+          payload: "{{mode|default('vacuum_and_mop')}}"
       - service: mqtt.publish
         data:
           topic: valetudo/ConfusedMeaslyRaccoon/MapSegmentationCapability/clean/set
-          payload_template: '{"segment_ids": {{segments}}}'
+          payload: '{"segment_ids": {{segments}}}'
     mode: single
 
   # A series of script calls to clean rooms. Called from the scheduler component.
