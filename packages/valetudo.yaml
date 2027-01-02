@@ -5,25 +5,25 @@ homeassistant:
     # in the settings of vacuum.valetudo_confusedmeaslyraccoon.
     input_boolean.vacuum_fronthall:
       area: "Front Hall"
-      mode: "vacuum_and_mop"
+      mode: "vacuum_then_mop"
     input_boolean.vacuum_livingroom:
       area: "Living Room"
-      mode: "vacuum_and_mop"
+      mode: "vacuum_then_mop"
     input_boolean.vacuum_diningarea:
       area: "Dining Nook"
-      mode: "vacuum_and_mop"
+      mode: "vacuum_then_mop"
     input_boolean.vacuum_bootroom:
       area: "Boot Room"
-      mode: "vacuum_and_mop"
+      mode: "vacuum_then_mop"
     input_boolean.vacuum_kitchen:
       area: "Kitchen"
-      mode: "vacuum_and_mop"
+      mode: "vacuum_then_mop"
     input_boolean.vacuum_hallway:
       area: "Hallway"
-      mode: "vacuum_and_mop"
+      mode: "vacuum_then_mop"
     input_boolean.vacuum_bathroom:
       area: "Bathroom"
-      mode: "vacuum_and_mop"
+      mode: "vacuum_then_mop"
     input_boolean.vacuum_study:
       area: "Study"
       mode: "vacuum"
@@ -38,7 +38,7 @@ homeassistant:
       mode: "vacuum"
     input_boolean.vacuum_ensuite:
       area: "Ensuite"
-      mode: "vacuum_and_mop"
+      mode: "vacuum_then_mop"
 
 # Error handling
 # https://github.com/oncleben31/home-assistant-config/blob/31fc1c21af4338d865361d189a1dda9fe01f04c9/config/entities/sensors/vacuum_error.yaml#L3
@@ -120,8 +120,8 @@ script:
           areas: "{{ selected | map('state_attr', 'area') | map('area_id') | list }}"
           # The robot has one mode per job, so only mop when every room allows it.
           clean_mode: >-
-            {{ 'vacuum_and_mop' if selected | map('state_attr', 'mode')
-               | reject('eq', 'vacuum_and_mop') | list | count == 0 else 'vacuum' }}
+            {{ 'vacuum_then_mop' if selected | map('state_attr', 'mode')
+               | reject('eq', 'vacuum_then_mop') | list | count == 0 else 'vacuum' }}
       - if: "{{ selected | count == 0 }}"
         then:
           - stop: No rooms selected
@@ -170,7 +170,7 @@ script:
         data:
           title: "Vacuuming"
           message: >-
-            {{ ('Vacuuming and mopping' if clean_mode == 'vacuum_and_mop' else 'Vacuuming') ~ ' has started: '
+            {{ ('Vacuuming then mopping' if clean_mode == 'vacuum_then_mop' else 'Vacuuming') ~ ' has started: '
                if wait.completed else 'SnowWhite did not start cleaning: ' }}{{ names }}
           data:
             clickAction: "/lovelace/vacuum"
